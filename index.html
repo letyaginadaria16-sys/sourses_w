@@ -186,6 +186,7 @@
         <button class="tab" data-tab="october" role="tab" aria-selected="false">Октябрь</button>
         <button class="tab" data-tab="november" role="tab" aria-selected="false">Ноябрь</button>
         <button class="tab" data-tab="december" role="tab" aria-selected="false">Декабрь</button>
+        <button class="tab" data-tab="year" role="tab" aria-selected="false">Итого за год</button>
     </nav>
 
     <!-- ================== ЯНВАРЬ ================== -->
@@ -4710,6 +4711,40 @@
             </div>
         </section>
     </section>
+    <!-- ================== ИТОГО ЗА ГОД ================== -->
+    <section class="tab-panel" id="tab-year" role="tabpanel">
+        <div class="legend">
+            <div class="legend-block"><div class="legend-title">% назнач.</div><div class="legend-row"><span class="dot g"></span> &gt; 40% <span class="dot a" style="margin-left:14px"></span> 35–39% <span class="dot r" style="margin-left:14px"></span> &lt; 35%</div></div>
+            <div class="legend-sep"></div>
+            <div class="legend-block"><div class="legend-title">% НДЗ+закр</div><div class="legend-row"><span class="dot g"></span> 0–35% <span class="dot a" style="margin-left:14px"></span> 36–49% <span class="dot r" style="margin-left:14px"></span> &gt; 50%</div></div>
+        </div>
+
+        <section class="week-card month-card">
+            <div class="week-header">
+                <div class="week-title">Итого за год по источникам <span class="badge-week">январь — декабрь</span></div>
+                <p class="lede" style="font-size:0.95rem; margin-bottom:16px;">
+                    Сумма «Взято», «КЭВ н», «КЭВ п» и «Закрыто» по каждому источнику.
+                    Считается автоматически из строк итогов месяцев.
+                </p>
+            </div>
+            <div class="table-wrapper">
+                <table class="data" id="year-summary-table">
+                    <thead>
+                        <tr>
+                            <th>Источник</th>
+                            <th>Взято</th>
+                            <th>КЭВ н</th>
+                            <th>КЭВ п</th>
+                            <th>Закрыто</th>
+                            <th>% назнач.</th>
+                            <th>% НДЗ+закр</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </section>
 
 </div>
 
@@ -4735,6 +4770,112 @@
                 document.getElementById('tab-' + target).classList.add('active');
             });
         });
+    // ====== РАСЧЁТ ГОДОВОГО ИТОГА ======
+        (function () {
+            var table = document.getElementById('year-summary-table');
+            if (!table) return;
+            var tbody = table.querySelector('tbody');
+            var totals = {};
+
+            var monthPanels = document.querySelectorAll('.tab-panel:not(#tab-year)');
+            monthPanels.forEach(function (panel) {
+                var monthCard = panel.querySelector('.week-card.month-card');
+                if (!monthCard) return;
+                var tbl = monthCard.querySelector('table.data');
+                if (!tbl) return;
+
+                var theadRows = tbl.querySelectorAll('thead tr');
+                if (theadRows.length < 2) return;
+
+                var srcRow = theadRows[theadRows.length - 1];
+                var srcCells = srcRow.querySelectorAll('th');
+                var sources = [];
+                for (var i = 1; i < srcCells.length; i++) {
+                    var name = srcCells[i].textContent.trim();
+                    if (!name || name === '—') {
+                        sources.push(null);
+                    } else {
+                        sources.push(name);
+                    }
+                }
+
+                var trs = tbl.querySelectorAll('tbody tr');
+                var rows = { 'Взято': null, 'КЭВ н': null, 'КЭВ п': null, 'Закрыто': null };
+                trs.forEach(function (tr) {
+                    var label = tr.querySelector('td');
+                    if (!label) return;
+                    var txt = label.textContent.trim();
+                    if (rows.hasOwnProperty(txt)) rows[txt] = tr;
+                });
+
+                function getNum(tr, idx) {
+                    if (!tr) return 0;
+                    var tds = tr.querySelectorAll('td');
+                    if (!tds[idx]) return 0;
+                    var t = tds[idx].textContent.replace(/\s/g, '').replace(',', '.').replace('%', '');
+                    var n = parseFloat(t);
+                    return isNaN(n) ? 0 : n;
+                }
+
+                sources.forEach(function (srcName, j) {
+                    if (!srcName) return;
+                    var idx = j + 1;
+                    if (!totals[srcName]) totals[srcName] = { vzato: 0, kevn: 0, kevp: 0, zakr: 0 };
+                    totals[srcName].vzato += getNum(rows['Взято'], idx);
+                    totals[srcName].kevn  += getNum(rows['КЭВ н'], idx);
+                    totals[srcName].kevp  += getNum(rows['КЭВ п'], idx);
+                    totals[srcName].zakr  += getNum(rows['Закрыто'], idx);
+                });
+            });
+
+            var names = Object.keys(totals).sort(function (a, b) {
+                return totals[b].vzato - totals[a].vzato;
+            });
+
+            var grand = { vzato: 0, kevn: 0, kevp: 0, zakr: 0 };
+            var html = '';
+            names.forEach(function (name) {
+                var t = totals[name];
+                grand.vzato += t.vzato;
+                grand.kevn  += t.kevn;
+                grand.kevp  += t.kevp;
+                grand.zakr  += t.zakr;
+
+                var pctNazn = t.vzato ? (t.kevn / t.vzato * 100) : 0;
+                var pctNdz  = t.vzato ? ((t.kevn - t.kevp + t.zakr) / t.vzato * 100) : 0;
+
+                function cls(v, green, amber) {
+                    if (v >= green) return 'ok';
+                    if (v >= amber) return 'warn';
+                    return 'bad';
+                }
+
+                html += '<tr>' +
+                    '<td>' + name + '</td>' +
+                    '<td>' + t.vzato + '</td>' +
+                    '<td>' + t.kevn + '</td>' +
+                    '<td>' + t.kevp + '</td>' +
+                    '<td>' + t.zakr + '</td>' +
+                    '<td class="' + cls(pctNazn, 40, 35) + '">' + pctNazn.toFixed(2).replace('.', ',') + '%</td>' +
+                    '<td class="' + cls(pctNdz, 0, 36) + '">' + pctNdz.toFixed(2).replace('.', ',') + '%</td>' +
+                '</tr>';
+            });
+
+            var gNazn = grand.vzato ? (grand.kevn / grand.vzato * 100) : 0;
+            var gNdz  = grand.vzato ? ((grand.kevn - grand.kevp + grand.zakr) / grand.vzato * 100) : 0;
+
+            html += '<tr class="total-row">' +
+                '<td>Итого</td>' +
+                '<td>' + grand.vzato + '</td>' +
+                '<td>' + grand.kevn + '</td>' +
+                '<td>' + grand.kevp + '</td>' +
+                '<td>' + grand.zakr + '</td>' +
+                '<td>' + gNazn.toFixed(2).replace('.', ',') + '%</td>' +
+                '<td>' + gNdz.toFixed(2).replace('.', ',') + '%</td>' +
+            '</tr>';
+
+            tbody.innerHTML = html;
+        })();
     })();
 </script>
 </body>
