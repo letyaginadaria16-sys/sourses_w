@@ -4736,6 +4736,7 @@
                             <th>КЭВ н</th>
                             <th>КЭВ п</th>
                             <th>Закрыто</th>
+                            <th>Недозвон</th>
                             <th>% назнач.</th>
                             <th>% НДЗ+закр</th>
                         </tr>
@@ -4800,7 +4801,7 @@
                 }
 
                 var trs = tbl.querySelectorAll('tbody tr');
-                var rows = { 'Взято': null, 'КЭВ н': null, 'КЭВ п': null, 'Закрыто': null };
+                var rows = { 'Взято': null, 'КЭВ н': null, 'КЭВ п': null, 'Закрыто': null, 'НДЗ': null };;
                 trs.forEach(function (tr) {
                     var label = tr.querySelector('td');
                     if (!label) return;
@@ -4820,11 +4821,12 @@
                 sources.forEach(function (srcName, j) {
                     if (!srcName) return;
                     var idx = j + 1;
-                    if (!totals[srcName]) totals[srcName] = { vzato: 0, kevn: 0, kevp: 0, zakr: 0 };
-                    totals[srcName].vzato += getNum(rows['Взято'], idx);
-                    totals[srcName].kevn  += getNum(rows['КЭВ н'], idx);
-                    totals[srcName].kevp  += getNum(rows['КЭВ п'], idx);
-                    totals[srcName].zakr  += getNum(rows['Закрыто'], idx);
+                    if (!totals[srcName]) totals[srcName] = { vzato: 0, kevn: 0, kevp: 0, zakr: 0, ndz: 0 };
+                   totals[srcName].vzato += getNum(rows['Взято'], idx);
+                   totals[srcName].kevn  += getNum(rows['КЭВ н'], idx);
+                   totals[srcName].kevp  += getNum(rows['КЭВ п'], idx);
+                   totals[srcName].zakr  += getNum(rows['Закрыто'], idx);
+                   totals[srcName].ndz   += getNum(rows['НДЗ'], idx);
                 });
             });
 
@@ -4832,7 +4834,7 @@
                 return totals[b].vzato - totals[a].vzato;
             });
 
-            var grand = { vzato: 0, kevn: 0, kevp: 0, zakr: 0 };
+            var grand = { vzato: 0, kevn: 0, kevp: 0, zakr: 0, ndz: 0 };
             var html = '';
             names.forEach(function (name) {
                 var t = totals[name];
@@ -4840,9 +4842,10 @@
                 grand.kevn  += t.kevn;
                 grand.kevp  += t.kevp;
                 grand.zakr  += t.zakr;
+                grand.ndz   += t.ndz;
 
                 var pctNazn = t.vzato ? (t.kevn / t.vzato * 100) : 0;
-                var pctNdz  = t.vzato ? ((t.kevn - t.kevp + t.zakr) / t.vzato * 100) : 0;
+                var pctNdz  = t.vzato ? ((t.ndz + t.zakr) / t.vzato * 100) : 0;
 
                 function cls(v, green, amber) {
                     if (v >= green) return 'ok';
@@ -4851,28 +4854,29 @@
                 }
 
                 html += '<tr>' +
-                    '<td>' + name + '</td>' +
-                    '<td>' + t.vzato + '</td>' +
-                    '<td>' + t.kevn + '</td>' +
-                    '<td>' + t.kevp + '</td>' +
-                    '<td>' + t.zakr + '</td>' +
-                    '<td class="' + cls(pctNazn, 40, 35) + '">' + pctNazn.toFixed(2).replace('.', ',') + '%</td>' +
-                    '<td class="' + cls(pctNdz, 0, 36) + '">' + pctNdz.toFixed(2).replace('.', ',') + '%</td>' +
-                '</tr>';
+                   '<td>' + name + '</td>' +
+                   '<td>' + t.vzato + '</td>' +
+                   '<td>' + t.kevn + '</td>' +
+                   '<td>' + t.kevp + '</td>' +
+                   '<td>' + t.zakr + '</td>' +
+                   '<td>' + t.ndz + '</td>' +
+                   '<td class="' + cls(pctNazn, 40, 35) + '">' + pctNazn.toFixed(2).replace('.', ',') + '%</td>' +
+                   '<td class="' + cls(pctNdz, 0, 36) + '">' + pctNdz.toFixed(2).replace('.', ',') + '%</td>' +
+               '</tr>';
             });
 
             var gNazn = grand.vzato ? (grand.kevn / grand.vzato * 100) : 0;
-            var gNdz  = grand.vzato ? ((grand.kevn - grand.kevp + grand.zakr) / grand.vzato * 100) : 0;
-
+            var gNdz  = grand.vzato ? ((grand.ndz + grand.zakr) / grand.vzato * 100) : 0;
             html += '<tr class="total-row">' +
-                '<td>Итого</td>' +
-                '<td>' + grand.vzato + '</td>' +
-                '<td>' + grand.kevn + '</td>' +
-                '<td>' + grand.kevp + '</td>' +
-                '<td>' + grand.zakr + '</td>' +
-                '<td>' + gNazn.toFixed(2).replace('.', ',') + '%</td>' +
-                '<td>' + gNdz.toFixed(2).replace('.', ',') + '%</td>' +
-            '</tr>';
+                  '<td>Итого</td>' +
+                  '<td>' + grand.vzato + '</td>' +
+                  '<td>' + grand.kevn + '</td>' +
+                  '<td>' + grand.kevp + '</td>' +
+                  '<td>' + grand.zakr + '</td>' +
+                  '<td>' + grand.ndz + '</td>' +
+                  '<td>' + gNazn.toFixed(2).replace('.', ',') + '%</td>' +
+                  '<td>' + gNdz.toFixed(2).replace('.', ',') + '%</td>' +
+              '</tr>';
 
             tbody.innerHTML = html;
         })();
