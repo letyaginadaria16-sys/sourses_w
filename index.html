@@ -4861,7 +4861,7 @@
                    '<td>' + t.zakr + '</td>' +
                    '<td>' + t.ndz + '</td>' +
                    '<td class="' + cls(pctNazn, 40, 35) + '">' + pctNazn.toFixed(2).replace('.', ',') + '%</td>' +
-                   '<td class="' + cls(pctNdz, 0, 36) + '">' + pctNdz.toFixed(2).replace('.', ',') + '%</td>' +
+                   '<td class="' + (pctNdz < 36 ? 'ok' : pctNdz < 50 ? 'warn' : 'bad') + '">' + pctNdz.toFixed(2).replace('.', ',') + '%</td>' +
                '</tr>';
             });
 
